@@ -28,11 +28,14 @@ export const inferElementFromType = ({
         return new InferredElement(types.id, { source: 'id' });
     }
     const validate = requiredFields?.includes(name) ? [required()] : undefined;
-    if (
-        description?.startsWith('Note:\nThis is a Foreign Key to') &&
-        hasType('reference', types)
-    ) {
-        const reference = description.split('`')[1].split('.')[0];
+    // PostgREST appends the foreign key note after the column comment (if any)
+    // and after the primary key note (if the column is also a primary key), e.g.
+    // "Customer\n\nNote:\nThis is a Foreign Key to `companies.id`.<fk table='companies' column='id'/>"
+    const foreignKey = description?.match(
+        /<fk table='([^']+)' column='[^']+'\/>/
+    );
+    if (foreignKey && hasType('reference', types)) {
+        const reference = foreignKey[1];
         const referenceResourceDefinition = schema.definitions?.[reference];
         if (!referenceResourceDefinition) {
             throw new Error(
